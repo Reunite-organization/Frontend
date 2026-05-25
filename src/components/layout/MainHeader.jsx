@@ -163,7 +163,7 @@ export const MainHeader = () => {
       <header
         className={`absolute left-0 right-0 top-0 z-50 transition-all duration-300 ${
           isScrolled
-            ? "border-b border-stone-200 shadow-sm backdrop-blur-lg bg-white/80"
+            ? "border-b border-stone-200 shadow-sm backdrop-blur-xl bg-white/80"
             : "bg-transparent"
         }`}
       >
@@ -280,6 +280,11 @@ export const MainHeader = () => {
                     : "border-stone-200 bg-white/80 text-stone-700 hover:border-terracotta/30 hover:text-terracotta"
                 }`}
                 aria-label={
+                  theme === "dark"
+                    ? "Switch to light mode"
+                    : "Switch to dark mode"
+                }
+                title={
                   theme === "dark"
                     ? "Switch to light mode"
                     : "Switch to dark mode"

@@ -99,8 +99,9 @@ export const AuthProvider = ({ children }) => {
         try {
           const profileResponse = await axios.get('/api/wanted/profile');
           if (profileResponse.data.success) {
-            setProfile(profileResponse.data.data);
-            setNeedsProfile(false);
+            const wantedProfile = profileResponse.data.data;
+            setProfile(wantedProfile || null);
+            setNeedsProfile(!wantedProfile);
           }
         } catch (profileError) {
           if (profileError.response?.status === 403) {
@@ -219,8 +220,9 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await axios.get('/api/wanted/profile');
       if (response.data.success) {
-        setProfile(response.data.data);
-        setNeedsProfile(false);
+        const wantedProfile = response.data.data;
+        setProfile(wantedProfile || null);
+        setNeedsProfile(!wantedProfile);
       }
     } catch (error) {
       console.error('Failed to refresh profile:', error);

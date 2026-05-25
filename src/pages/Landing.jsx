@@ -133,8 +133,8 @@ const OrgHeroSection = () => {
                 whileTap={{ scale: 0.97 }}
                 className="
                   px-8 py-4
-                  bg-white/20
-                  hover:bg-white/30
+                  bg-black/20
+                  hover:bg-black/30
                   rounded-full
                   font-semibold
                   shadow-lg
@@ -558,9 +558,7 @@ const FinalCTASection = () => {
 };
 
 
-// MAIN LANDING PAGE COMPONENT
 export const LandingPage = () => {
-  // Scroll to top on mount
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);

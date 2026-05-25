@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { HeartHandshake, Building2, BadgeCheck } from "lucide-react";
 import { toast } from "sonner";
 import fundingService from "../services/fundingService";
@@ -55,7 +56,8 @@ const initialSchoolNetwork = {
 };
 
 export default function SupportPage() {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const role = normalizeRole(user?.role);
   const canManageOrganizationOps = isAdminRole(role);
   const [overview, setOverview] = useState(null);
@@ -78,39 +80,75 @@ export default function SupportPage() {
   const [submittingSupportRequest, setSubmittingSupportRequest] = useState(false);
   const [submittingSchoolNetwork, setSubmittingSchoolNetwork] = useState(false);
 
-  const loadData = async () => {
-    const requests = [
-      fundingService.getOverview(),
-      fundingService.getOrganizationDashboard(),
-      integrationService.getSchoolNetworkStats(),
-      fundingService.getMyKYC(),
-      fundingService.getPaymentProviders(),
-      fundingService.getSupportRequests(),
-    ];
-    if (canManageOrganizationOps) {
-      requests.push(fundingService.getCollaborationRequests());
-      requests.push(fundingService.getSupportRequests());
-    }
-    const [overviewRes, orgRes, schoolRes, kycRes, providerRes, supportRes, collabRes, allSupportRes] =
-      await Promise.allSettled(requests);
+  const requireAuthenticatedAction = () => {
+    if (isAuthenticated) return true;
+    toast.error("Sign in to continue with partner and operations actions.");
+    navigate("/auth/login?redirect=%2Fsupport");
+    return false;
+  };
 
-    if (overviewRes.status === "fulfilled") setOverview(overviewRes.value);
-    if (orgRes.status === "fulfilled") setOrgDashboard(orgRes.value);
-    if (schoolRes.status === "fulfilled") setSchoolStats(schoolRes.value?.data || null);
-    if (kycRes.status === "fulfilled") setKycStatus(kycRes.value);
-    if (providerRes.status === "fulfilled") setPaymentProviders(providerRes.value);
-    if (supportRes.status === "fulfilled") setMySupportRequests(supportRes.value || []);
-    if (canManageOrganizationOps && collabRes?.status === "fulfilled") {
-      setCollaborationRequests(collabRes.value || []);
+  const loadData = async () => {
+    const requestMap = {
+      overview: fundingService.getOverview(),
+      organizationDashboard: fundingService.getOrganizationDashboard(),
+      schoolStats: integrationService.getSchoolNetworkStats(),
+      paymentProviders: fundingService.getPaymentProviders(),
+      ...(isAuthenticated ? {
+        myKyc: fundingService.getMyKYC(),
+        supportRequests: fundingService.getSupportRequests(),
+      } : {}),
+      ...(isAuthenticated && canManageOrganizationOps ? {
+        collaborationRequests: fundingService.getCollaborationRequests(),
+      } : {}),
+    };
+
+    const entries = Object.entries(requestMap);
+    const settledResults = await Promise.allSettled(entries.map(([, request]) => request));
+    const results = Object.fromEntries(
+      entries.map(([key], index) => [key, settledResults[index]]),
+    );
+
+    if (results.overview?.status === "fulfilled") {
+      setOverview(results.overview.value);
     }
-    if (canManageOrganizationOps && allSupportRes?.status === "fulfilled") {
-      setAllSupportRequests(allSupportRes.value || []);
+    if (results.organizationDashboard?.status === "fulfilled") {
+      setOrgDashboard(results.organizationDashboard.value);
+    }
+    if (results.schoolStats?.status === "fulfilled") {
+      setSchoolStats(results.schoolStats.value?.data || null);
+    }
+    if (results.paymentProviders?.status === "fulfilled") {
+      setPaymentProviders(results.paymentProviders.value);
+    }
+
+    setKycStatus(results.myKyc?.status === "fulfilled" ? results.myKyc.value : null);
+
+    if (results.supportRequests?.status === "fulfilled") {
+      const supportRequests = results.supportRequests.value || [];
+      const currentUserId = String(user?.id || user?._id || "");
+      setMySupportRequests(
+        canManageOrganizationOps
+          ? supportRequests.filter(
+              (item) => String(item.requestedByUserId || "") === currentUserId,
+            )
+          : supportRequests,
+      );
+      setAllSupportRequests(canManageOrganizationOps ? supportRequests : []);
+    } else {
+      setMySupportRequests([]);
+      setAllSupportRequests([]);
+    }
+
+    if (results.collaborationRequests?.status === "fulfilled") {
+      setCollaborationRequests(results.collaborationRequests.value || []);
+    } else {
+      setCollaborationRequests([]);
     }
   };
 
   useEffect(() => {
     loadData();
-  }, [canManageOrganizationOps]);
+  }, [canManageOrganizationOps, isAuthenticated, user?.id, user?._id]);
 
   const visibleViews = useMemo(() => {
     const base = [
@@ -148,6 +186,7 @@ export default function SupportPage() {
 
   const handleKyc = async (event) => {
     event.preventDefault();
+    if (!requireAuthenticatedAction()) return;
     setSubmittingKyc(true);
     try {
       await fundingService.submitKYC(kycForm);
@@ -163,6 +202,7 @@ export default function SupportPage() {
 
   const handleCollaborationRequest = async (event) => {
     event.preventDefault();
+    if (!requireAuthenticatedAction()) return;
     setSubmittingCollab(true);
     try {
       await fundingService.createCollaborationRequest(collaborationForm);
@@ -178,6 +218,7 @@ export default function SupportPage() {
 
   const handleSupportRequest = async (event) => {
     event.preventDefault();
+    if (!requireAuthenticatedAction()) return;
     setSubmittingSupportRequest(true);
     try {
       await fundingService.createSupportRequest(supportRequestForm);
@@ -193,6 +234,7 @@ export default function SupportPage() {
 
   const handleRegisterSchoolNetwork = async (event) => {
     event.preventDefault();
+    if (!requireAuthenticatedAction()) return;
     setSubmittingSchoolNetwork(true);
     try {
       await fundingService.registerSchoolNetwork({
@@ -227,6 +269,7 @@ export default function SupportPage() {
   };
 
   const handleReviewCollaboration = async (id, decision) => {
+    if (!requireAuthenticatedAction()) return;
     try {
       await fundingService.reviewCollaborationRequest(id, { decision });
       toast.success(`Collaboration request ${decision}.`);
@@ -237,6 +280,7 @@ export default function SupportPage() {
   };
 
   const handleUpdateSupportStatus = async (id, status) => {
+    if (!requireAuthenticatedAction()) return;
     try {
       await fundingService.updateSupportRequest(id, { status });
       toast.success(`Support request moved to ${status}.`);
@@ -412,14 +456,19 @@ export default function SupportPage() {
                 placeholder="Registration ID"
                 className="rounded-2xl border border-stone-200 px-4 py-3 text-sm outline-none focus:border-terracotta"
               />
-              <button
-                type="submit"
-                disabled={submittingKyc}
+            <button
+              type="submit"
+              disabled={submittingKyc}
                 className="rounded-full bg-charcoal px-5 py-3 text-sm font-semibold text-white transition hover:bg-charcoal/90 disabled:opacity-60"
               >
-                {submittingKyc ? "Submitting..." : "Submit KYC"}
-              </button>
-            </form>
+              {submittingKyc ? "Submitting..." : "Submit KYC"}
+            </button>
+            {!isAuthenticated ? (
+              <p className="text-xs text-stone-500">
+                Sign in first to submit KYC securely.
+              </p>
+            ) : null}
+          </form>
           </div>
 
           <div className="rounded-3xl border border-stone-200 bg-white p-6">
@@ -502,6 +551,11 @@ export default function SupportPage() {
               >
                 {submittingCollab ? "Submitting..." : "Submit collaboration request"}
               </button>
+              {!isAuthenticated ? (
+                <p className="text-xs text-stone-500">
+                  Sign in first to submit a collaboration request.
+                </p>
+              ) : null}
             </form>
           </div>
         </div>
@@ -574,6 +628,11 @@ export default function SupportPage() {
             >
               {submittingSupportRequest ? "Submitting..." : "Submit support request"}
             </button>
+            {!isAuthenticated ? (
+              <p className="text-xs text-stone-500">
+                Sign in first to submit an operational support request.
+              </p>
+            ) : null}
           </form>
         </div>
 
@@ -581,7 +640,11 @@ export default function SupportPage() {
           <div className="rounded-3xl border border-stone-200 bg-white p-6">
             <h3 className="text-lg font-semibold text-charcoal">My support requests</h3>
             <div className="mt-3 space-y-3">
-              {mySupportRequests.length === 0 ? (
+              {!isAuthenticated ? (
+                <p className="text-sm text-stone-500">
+                  Sign in to track the support requests you submit.
+                </p>
+              ) : mySupportRequests.length === 0 ? (
                 <p className="text-sm text-stone-500">No support requests yet.</p>
               ) : (
                 mySupportRequests.slice(0, 8).map((item) => (
@@ -632,6 +695,11 @@ export default function SupportPage() {
             <button type="submit" disabled={submittingSchoolNetwork} className="rounded-full bg-charcoal px-5 py-3 text-sm font-semibold text-white transition hover:bg-charcoal/90 disabled:opacity-60">
               {submittingSchoolNetwork ? "Registering..." : "Register network"}
             </button>
+            {!isAuthenticated ? (
+              <p className="text-xs text-stone-500">
+                Sign in first to register a school or NGO network.
+              </p>
+            ) : null}
           </form>
         </div>
       </section>
