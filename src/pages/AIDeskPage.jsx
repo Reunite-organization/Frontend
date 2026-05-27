@@ -494,7 +494,7 @@ export const AIDeskPage = () => {
                           </div>
                           <div>
                             <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-300">
-                              {language === "am" ? "✅ ሁለቱም ፎቶዎች አንድ አይነት ሰው ናቸው" : "✅ Both photos are the same person"}
+                              {language === "am" ? "ሁለቱም ፎቶዎች አንድ አይነት ሰው ናቸው" : " Both photos are the same person"}
                             </p>
                             <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">
                               {language === "am" ? "የፊት ማረጋገጫ ተሳክቷል - ፎቶዎቹ ይዛመዳሉ" : "Face verification successful - Photos match"}
@@ -508,7 +508,7 @@ export const AIDeskPage = () => {
                           </div>
                           <div>
                             <p className="text-sm font-semibold text-red-900 dark:text-red-300">
-                              {language === "am" ? "❌ ሁለቱ ፎቶዎች የተለያዩ ሰዎች ናቸው" : "❌ The two photos are different people"}
+                              {language === "am" ? "ሁለቱ ፎቶዎች የተለያዩ ሰዎች ናቸው" : "The two photos are different people"}
                             </p>
                             <p className="text-xs text-red-700 dark:text-red-400 mt-0.5">
                               {language === "am" ? "የፊት ማረጋገጫ አልተሳካም - ፎቶዎቹ አይዛመዱም" : "Face verification failed - Photos don't match"}
